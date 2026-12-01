@@ -51,13 +51,25 @@ export function applyShot(world, shot, seed) {
     world.squidsBlasted = 5;
     world.player.x = 640;
     world.player.y = 430;
-    world.player.vx = 120;
-    world.player.vy = -40;
+    // Frozen pose: the staged moth must sit where the screenshot shows
+    // it, not drift away while the capture waits.
+    world.player.vx = 0;
+    world.player.vy = 0;
     world.player.angle = -0.4;
     seedSpores(world, 9);
+    // Two extra spores fill the lower half, and one sits deliberately
+    // inside a squid's reach: the brave ring and x2 tag show the risk
+    // that pays double. A burst is already mid-flight at the top-right
+    // squid, so the third verb is visible in the cover.
+    world.spores.push(
+      { x: 480, y: 580, phase: 2.1, bob: 1, drift: 0, born: 0 },
+      { x: 830, y: 600, phase: 4.0, bob: 1, drift: 0, born: 0 },
+      { x: 562, y: 216, phase: 0.5, bob: 1, drift: 0, born: 0 },
+    );
     seedSquids(world, [[300, 220], [520, 180], [900, 250], [1020, 420], [220, 480]]);
+    world.bursts.push({ x: 665, y: 413, vx: 592, vy: -410, travelled: 0 });
     world.waveBanner = 'WAVE 2';
-    world.waveBannerTimer = 1.2;
+    world.waveBannerTimer = 1.6;
     world.time = 8.4;
     return true;
   }
@@ -71,8 +83,8 @@ export function applyShot(world, shot, seed) {
     world.squidsBlasted = 27;
     world.player.x = 620;
     world.player.y = 500;
-    world.player.vx = -160;
-    world.player.vy = -60;
+    world.player.vx = 0;
+    world.player.vy = 0;
     world.player.angle = Math.PI + 0.4;
     world.lives = 1;
     seedSpores(world, 11);
@@ -80,8 +92,9 @@ export function applyShot(world, shot, seed) {
       [280, 200], [470, 160], [660, 210], [850, 170], [1040, 230],
       [350, 380], [560, 330], [950, 400], [1120, 480], [180, 560],
     ]);
+    world.bursts.push({ x: 637, y: 475, vx: 413, vy: -592, travelled: 0 });
     world.waveBanner = 'WAVE 6';
-    world.waveBannerTimer = 1.0;
+    world.waveBannerTimer = 1.6;
     world.time = 42.5;
     return true;
   }
@@ -94,6 +107,7 @@ export function applyShot(world, shot, seed) {
     world.squidsBlasted = 41;
     world.lives = 0;
     world.state = 'over';
+    world.deathCause = 'INK SQUID HIT!';
     world.waveBanner = '';
     world.waveBannerTimer = 0;
     world.time = 3.0;

@@ -53,7 +53,7 @@ function drawBackground(ctx, world) {
   }
 }
 
-function drawSpore(ctx, s, time) {
+function drawSpore(ctx, s, time, brave) {
   const pulse = 1 + Math.sin(s.phase * 2 + time) * 0.18;
   const r = C.sporeRadius * pulse;
   const glow = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, r * 3);
@@ -71,21 +71,51 @@ function drawSpore(ctx, s, time) {
   ctx.beginPath();
   ctx.arc(s.x, s.y, r * 0.45, 0, Math.PI * 2);
   ctx.fill();
+  // Brave spore: one caught within reach of a squid pays double. The
+  // amber ring and x2 tag make the risk visible before the catch.
+  if (brave) {
+    const ringPulse = 1 + Math.sin(time * 6) * 0.12;
+    ctx.strokeStyle = C.colors.amberHot;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, r * 2.1 * ringPulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = C.colors.amberHot;
+    ctx.font = '800 15px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('x2', s.x, s.y - r * 2.1 - 12);
+  }
 }
 
-function drawSquid(ctx, q, time) {
+function drawSquid(ctx, q, time, nearest) {
   const wob = Math.sin(q.phase) * 0.12;
   const r = q.radius;
   ctx.save();
   ctx.translate(q.x, q.y);
   // Ink halo: the nearest threat is the brightest thing on screen.
+  // The squid closest to the moth gets a stronger halo plus a pulsing
+  // danger ring, so the eye goes to the threat that matters first.
   const halo = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 2.1);
-  halo.addColorStop(0, 'rgba(255, 77, 109, 0.35)');
+  halo.addColorStop(0, nearest ? 'rgba(255, 77, 109, 0.6)' : 'rgba(255, 77, 109, 0.35)');
   halo.addColorStop(1, 'rgba(255, 77, 109, 0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
   ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
   ctx.fill();
+  if (nearest) {
+    const ringR = r * 1.5 + Math.sin(time * 6) * 4;
+    ctx.strokeStyle = 'rgba(255, 89, 100, 0.95)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ff5964';
+    ctx.font = '800 20px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', 0, -r * 1.9);
+  }
   // Bell body.
   ctx.fillStyle = C.colors.squid;
   ctx.beginPath();
@@ -130,6 +160,9 @@ function drawMoth(ctx, world) {
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(p.angle);
+  // Drawn 1.3x its collision radius: the moth reads at contact-sheet
+  // size while its hitbox stays exactly as the game balances it.
+  ctx.scale(1.3, 1.3);
   if (blink) ctx.globalAlpha = 0.35;
   // Ember glow.
   const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 64);
@@ -330,27 +363,50 @@ function drawGameOver(ctx, world) {
   ctx.fillStyle = C.colors.textDim;
   ctx.font = '600 24px system-ui, sans-serif';
   ctx.fillText(`WAVE ${world.wave}  •  ${world.sporesCaught} spores caught  •  ${world.squidsBlasted} squids blasted`, C.width / 2, 372);
+  if (world.deathCause) {
+    ctx.fillStyle = C.colors.danger;
+    ctx.font = '800 26px system-ui, sans-serif';
+    ctx.fillText(`FELLED BY  ${world.deathCause}`, C.width / 2, 412);
+  }
   if (world.score >= world.best && world.score > 0) {
     ctx.fillStyle = C.colors.amberHot;
     ctx.font = '800 26px system-ui, sans-serif';
-    ctx.fillText('★ NEW BEST SCORE ★', C.width / 2, 420);
+    ctx.fillText('★ NEW BEST SCORE ★', C.width / 2, 452);
   } else {
     ctx.fillStyle = C.colors.textDim;
     ctx.font = '600 22px system-ui, sans-serif';
-    ctx.fillText(`BEST  ${world.best}`, C.width / 2, 420);
+    ctx.fillText(`BEST  ${world.best}`, C.width / 2, 452);
   }
   const pulse = 0.65 + Math.sin(world.time * 4) * 0.35;
   ctx.globalAlpha = pulse;
   ctx.fillStyle = C.colors.amberHot;
   ctx.font = '800 30px system-ui, sans-serif';
-  ctx.fillText('PRESS R TO PLAY AGAIN — INSTANT RESTART', C.width / 2, 500);
+  ctx.fillText('PRESS R TO PLAY AGAIN — INSTANT RESTART', C.width / 2, 520);
   ctx.globalAlpha = 1;
 }
 
 export function renderWorld(ctx, world) {
   drawBackground(ctx, world);
-  for (const s of world.spores) drawSpore(ctx, s, world.time);
-  for (const q of world.squids) drawSquid(ctx, q, world.time);
+  // The squid nearest the moth is the loudest threat on screen.
+  let nearestSquid = null;
+  let nearestDist = Infinity;
+  if (world.state === 'playing') {
+    for (const q of world.squids) {
+      const d = Math.hypot(q.x - world.player.x, q.y - world.player.y);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearestSquid = q;
+      }
+    }
+  }
+  for (const s of world.spores) {
+    // A spore within a squid's reach pays double: mark it brave.
+    const brave = world.squids.some(
+      (q) => Math.hypot(q.x - s.x, q.y - s.y) < C.braveRadius,
+    );
+    drawSpore(ctx, s, world.time, brave);
+  }
+  for (const q of world.squids) drawSquid(ctx, q, world.time, q === nearestSquid);
   drawBursts(ctx, world);
   if (world.state !== 'over') drawMoth(ctx, world);
   drawParticles(ctx, world);

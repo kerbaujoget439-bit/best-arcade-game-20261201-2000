@@ -8,7 +8,10 @@ export function createInput(canvas) {
     keysDown,
     mouseX: 640,
     mouseY: 360,
-    mouseMovedAt: 0,
+    // Far in the past until a real mousemove arrives: without this the
+    // moth would steer toward the screen centre for the first 900 ms
+    // after load, before the player has touched anything.
+    mouseMovedAt: -10000,
     mouseDown: false,
     consumePressed(code) {
       if (pressed.has(code)) {
