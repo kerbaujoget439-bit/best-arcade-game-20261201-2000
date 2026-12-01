@@ -262,8 +262,8 @@ function drawHud(ctx, world) {
   ctx.font = '600 15px system-ui, sans-serif';
   ctx.fillText(`${world.sporesCaught} spores  •  ${world.squidsBlasted} squids blasted`, C.width - 24, 48);
 
-  // Wave banner.
-  if (world.waveBannerTimer > 0) {
+  // Wave banner: only while playing, never over the game-over screen.
+  if (world.waveBannerTimer > 0 && world.state === 'playing') {
     ctx.globalAlpha = Math.min(1, world.waveBannerTimer);
     ctx.textAlign = 'center';
     ctx.fillStyle = C.colors.amberHot;

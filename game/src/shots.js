@@ -94,6 +94,8 @@ export function applyShot(world, shot, seed) {
     world.squidsBlasted = 41;
     world.lives = 0;
     world.state = 'over';
+    world.waveBanner = '';
+    world.waveBannerTimer = 0;
     world.time = 3.0;
     seedSpores(world, 6);
     seedSquids(world, [[300, 240], [900, 200], [1060, 460]]);

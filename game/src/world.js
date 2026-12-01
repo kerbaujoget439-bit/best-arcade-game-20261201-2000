@@ -239,7 +239,7 @@ function updateSpores(world, dt, audio) {
   while (world.spores.length < 5) spawnSpore(world, false);
 }
 
-function updateSquids(world, dt) {
+function updateSquids(world, dt, audio) {
   const p = world.player;
   for (let i = world.squids.length - 1; i >= 0; i--) {
     const q = world.squids[i];
@@ -269,7 +269,7 @@ function updateSquids(world, dt) {
     if (dist < C.playerRadius + q.radius - 4) {
       world.squids.splice(i, 1);
       burstParticles(world, q.x, q.y, C.colors.ink, 18, 200);
-      loseLife(world, 'INK SQUID HIT!', null);
+      loseLife(world, 'INK SQUID HIT!', audio);
     }
   }
 }
@@ -345,7 +345,10 @@ export function updateWorld(world, dt, input, audio) {
   }
   if (world.burstCooldown > 0) world.burstCooldown -= dt;
   updatePlayer(world, dt, input);
-  if (input.wantsBurst() && world.burstCooldown <= 0) fireBurst(world, input, audio);
+  // Burst on held fire OR on the key/click edge itself, so a quick tap
+  // can never fall between two frames and be lost.
+  const burstEdge = input.consumePressed('Space') || input.consumePressed('MouseClick');
+  if ((input.wantsBurst() || burstEdge) && world.burstCooldown <= 0) fireBurst(world, input, audio);
   updateSpores(world, dt, audio);
   world.spawnTimer -= dt;
   if (world.spawnTimer <= 0) {
@@ -356,7 +359,7 @@ export function updateWorld(world, dt, input, audio) {
     );
     world.spawnTimer = interval * randomInRange(world.random, 0.85, 1.15);
   }
-  updateSquids(world, dt);
+  updateSquids(world, dt, audio);
   updateBursts(world, dt, audio);
 }
 
